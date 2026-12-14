@@ -1,0 +1,103 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Debate Duel</title>
+<style>body{margin:0;background:radial-gradient(ellipse at top,#1d2a6b,#070b22 70%) fixed #070b22;color:#fff;font:600 16px system-ui,sans-serif;text-align:center}#s{display:block;width:100%;height:58vh}
+main{position:relative;max-width:640px;margin:-28px auto 0;padding:14px;background:#141d4ee6;border:1px solid #ffffff2e;border-radius:22px;box-shadow:0 20px 60px #0009}
+#hud{color:#ffc83d}input,button{font:inherit;padding:12px 18px;border-radius:12px;border:1px solid #ffffff40;margin:5px;background:#0b1236;color:#fff}input{width:80%}
+button{background:linear-gradient(#ffe08a,#ffb51f);color:#14204a;font-weight:900;border:0;box-shadow:0 4px 0 #a86d00;cursor:pointer}button:active{transform:translateY(3px);box-shadow:0 1px 0 #a86d00}button:disabled{opacity:.5}
+.a{background:#0b1236;border-radius:12px;padding:10px;margin:8px;overflow-wrap:anywhere}h2{margin:8px;font-size:26px}#left{font-size:30px;font-weight:900;color:#ffc83d}</style></head>
+<body><canvas id="s"></canvas><main><div id="hud" aria-live="polite"></div><div id="c"></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script>
+const $=s=>document.querySelector(s),T=THREE,R=new T.WebGLRenderer({canvas:$("#s"),antialias:true}),S=new T.Scene(),C=new T.PerspectiveCamera(45,1,.1,100);
+R.setPixelRatio(Math.min(devicePixelRatio,1.75));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+S.background=new T.Color(0x070b22);S.fog=new T.Fog(0x070b22,24,60);S.add(new T.HemisphereLight(0x9fb4ff,0x180c30,.6));
+const sun=new T.DirectionalLight(0xfff0dd,.55);sun.position.set(3,10,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12});S.add(sun);
+const COL=[0xe4483b,0x1688c4],SKIN=[0xf2c7a0,0xd99a6c,0xa86b45,0x6f4330],HAIR=[0x1d1410,0x5a331c,0xc99a45,0x9a9aa5];
+const MC={},mat=c=>MC[c]||(MC[c]=new T.MeshStandardMaterial({color:c,roughness:.55,metalness:.1}));
+const glow=c=>new T.MeshBasicMaterial({color:c});
+const mesh=(g,m,x=0,y=0,z=0,p=S,shadow=true)=>{const o=new T.Mesh(g,typeof m=="number"?mat(m):m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=shadow;p.add(o);return o};
+const box=(w,h,d)=>new T.BoxGeometry(w,h,d),ball=r=>new T.SphereGeometry(r,24,18),cyl=(a,b,h,n=24)=>new T.CylinderGeometry(a,b,h,n);
+// glossy floor with glowing rings
+mesh(cyl(16,16,.2,64),new T.MeshStandardMaterial({color:0x101a4a,roughness:.22,metalness:.6}),0,-.1,0);
+[[4,0xffc83d],[8,0x3b6bff],[12,0xb14bff]].forEach(([r,c])=>mesh(new T.TorusGeometry(r,.04,8,128),glow(c),0,.02,0,S,false).rotation.x=Math.PI/2);
+// columns of light, sweeping beams, starry crowd lights
+const bars=[];for(let k=-9;k<=9;k++)if(Math.abs(k)>3)bars.push(mesh(box(.18,7,.18),glow(k<0?COL[0]:COL[1]),k*1.25,3.5,-8+Math.abs(k)*.25,S,false));
+const beams=[-8,-4,4,8].map(x=>{const g=new T.Group();g.position.set(x,10,-4);S.add(g);mesh(new T.ConeGeometry(1.6,10,32,1,true),new T.MeshBasicMaterial({color:x<0?0xff8a70:0x70c8ff,transparent:true,opacity:.07,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}),0,-5,0,g,false);return g});
+const dots=new T.BufferGeometry();dots.setAttribute("position",new T.Float32BufferAttribute(Array.from({length:900},(_,i)=>i%3==0?(Math.random()-.5)*50:i%3==1?Math.random()*14:-12-Math.random()*8),3));S.add(new T.Points(dots,new T.PointsMaterial({color:0xaabbff,size:.09})));
+// canvas textures for the big screen and podium nameplates
+function panel(w,h,pw,ph,x,y,z){const c=document.createElement("canvas");c.width=w;c.height=h;const t=new T.CanvasTexture(c);mesh(new T.PlaneGeometry(pw,ph),new T.MeshBasicMaterial({map:t,color:0xcccccc}),x,y,z,S,false);return{g:c.getContext("2d"),t,w,h}}
+mesh(box(9.4,3.7,.2),glow(0xffc83d),0,6,-7.15,S,false);
+const big=panel(1024,384,9.2,3.5,0,6,-7),plates=[-4,4].map(x=>panel(512,160,1.7,.53,x,.95,.43));
+function text(p,lines,bg){const g=p.g;g.fillStyle=bg;g.fillRect(0,0,p.w,p.h);g.textAlign="center";g.textBaseline="middle";g.fillStyle="#fff";lines.forEach(([s,size,y,col])=>{g.font=`900 ${size}px system-ui`;g.fillStyle=col||"#fff";g.fillText(s,p.w/2,y,p.w-40)});p.t.needsUpdate=true}
+function drawScreen(d){const names=d?d.names:[],q=d&&d.q&&d.phase!="lobby"?d.q:"DEBATE DUEL",words=q.split(" "),half=Math.ceil(words.length/2),two=q.length>30;
+text(big,[[d&&d.phase!="lobby"?`ROUND ${d.r+1} OF 7`:"LIVE TONIGHT",44,60,"#ffc83d"],...(two?[[words.slice(0,half).join(" "),62,170],[words.slice(half).join(" "),62,250]]:[[q,86,205]]),[d&&d.votes?`${d.votes[0]}  |  ${100-d.votes[0]-d.votes[1]} undecided  |  ${d.votes[1]}`:"",40,335,"#9fb4ff"]],"#0b1340");
+plates.forEach((p,i)=>text(p,[[names[i]||"Candidate "+(i+1),70,82]],i?"#1688c4":"#e4483b"))}
+// characters
+function figure(g,suit,skin,hair){mesh(cyl(.42,.55,1.3),suit,0,1.55,0,g);mesh(ball(.43),suit,0,2.15,0,g).scale.set(1.15,.55,.85);
+const head=mesh(ball(.48),skin,0,2.78,0,g);mesh(new T.SphereGeometry(.51,24,12,0,Math.PI*2,0,1.25),hair,0,.04,-.03,head).rotation.x=-.3;
+for(const e of[-.17,.17]){mesh(ball(.09),0xffffff,e,.04,.42,head);mesh(ball(.045),0x111122,e,.04,.5,head);mesh(box(.18,.04,.05),hair,e,.18,.45,head)}
+mesh(ball(.07),skin,0,-.07,.48,head);const mouth=mesh(ball(.09),0x7a1f2b,0,-.22,.42,head);mouth.scale.set(1.3,.35,.5);return{head,mouth}}
+function person(x,z,color,k){const g=new T.Group();g.position.set(x,0,z);S.add(g);const f=figure(g,0x252d55,SKIN[k],HAIR[k]);
+mesh(box(.3,.55,.05),0xffffff,0,1.95,.46,g);mesh(box(.11,.6,.06),color,0,1.85,.49,g);
+const arms=[-1,1].map(s=>{const a=new T.Group();a.position.set(s*.6,2.1,0);g.add(a);mesh(cyl(.15,.12,1),0x252d55,0,-.45,0,a);mesh(ball(.16),SKIN[k],0,-1,0,a);return a});
+return{g,...f,arms,mood:"idle",until:0}}
+function podium(x,color){mesh(cyl(.95,.75,1.5,8),color,x,.75,0);mesh(cyl(1.05,1.05,.12,8),0xffc83d,x,1.55,0);mesh(new T.TorusGeometry(1.05,.04,8,48),glow(color),x,.06,0,S,false).rotation.x=Math.PI/2;
+mesh(cyl(.02,.02,.45),0x888899,x,1.82,.5);mesh(ball(.1),0x111111,x,2.05,.5)}
+const pols=[person(-4,-.8,COL[0],0),person(4,-.8,COL[1],2)];podium(-4,COL[0]);podium(4,COL[1]);
+person(0,-2.6,0xffc83d,1);mesh(box(2.4,1.3,.8),0x1b2566,0,.65,-1.8);mesh(box(2.6,.1,.95),0xffc83d,0,1.35,-1.8);
+const mood=(i,m,ms)=>Object.assign(pols[i],{mood:m,until:performance.now()+ms});
+// 100 voters who walk between the camps
+const spot=(side,k)=>[side?side*(2.45+(k%10)*.48):-2.15+(k%10)*.48,1.6+(k/10|0)*.52];
+const geo={body:cyl(.12,.19,.45,10),head:ball(.14),hair:new T.SphereGeometry(.15,12,8,0,Math.PI*2,0,1.4)};
+const voters=Array.from({length:100},(_,k)=>{const g=new T.Group();S.add(g);const body=mesh(geo.body,0x8d93aa,0,.23,0,g);mesh(geo.head,SKIN[k%4],0,.57,0,g);mesh(geo.hair,HAIR[(k*7>>1)%4],0,.59,-.01,g);const[x,z]=spot(0,k);g.position.set(x,0,z);return{g,body,side:0,to:[x,z]}});
+let slices=[];function pie(v){slices.forEach(m=>{S.remove(m);m.geometry.dispose()});let a=Math.PI;slices=[[v[0],COL[0]],[100-v[0]-v[1],0x8d93aa],[v[1],COL[1]]].filter(x=>x[0]).map(([n,c])=>{const len=n/100*Math.PI*2,m=mesh(new T.CylinderGeometry(1.25,1.25,.3,64,1,false,a,len),c,0,3.6,-5);m.rotation.x=Math.PI/2;a+=len;return m})}
+function move(v){for(const[side,want,i]of[[-1,v[0],0],[1,v[1],1]]){const have=voters.filter(p=>p.side==side);while(have.length>want){const p=have.pop();p.side=0;p.body.material=mat(0x8d93aa)}
+while(have.length<want){const p=voters.find(p=>p.side==0)||voters.find(p=>p.side==-side);p.side=side;p.body.material=mat(COL[i]);have.push(p)}}
+const n={"-1":0,0:0,1:0};voters.forEach(p=>p.to=spot(p.side,n[p.side]++));pie(v)}
+const confetti=Array.from({length:300},(_,k)=>{const m=mesh(box(.13,.02,.2),glow([0xe4483b,0x1688c4,0xffc83d,0xffffff,0x5ad17a][k%5]),(Math.random()-.5)*16,Math.random()*10,(Math.random()-.5)*8,S,false);m.visible=false;return m});
+// bloom, when the add-on scripts loaded
+let fx;if(T.UnrealBloomPass){const rt=R.capabilities.isWebGL2?new T.WebGLMultisampleRenderTarget(1,1):undefined;fx=new T.EffectComposer(R,rt);fx.addPass(new T.RenderPass(S,C));fx.addPass(new T.UnrealBloomPass(new T.Vector2(512,512),.75,.5,.82))}
+let camX=0,zoom=1,last="";
+(function loop(t=0){requestAnimationFrame(loop);const c=R.domElement,w=c.clientWidth,h=c.clientHeight;
+if(last!=w+"x"+h){last=w+"x"+h;R.setSize(w,h,false);if(fx){fx.setPixelRatio(R.getPixelRatio());fx.setSize(w,h)}C.aspect=w/h;C.updateProjectionMatrix()}
+const talk=pols.findIndex(p=>p.mood=="talk"&&t<p.until);camX+=((talk<0?0:talk?2.6:-2.6)-camX)*.04;zoom+=((talk<0?1:.8)-zoom)*.04;
+const d=Math.max(13.5,19/C.aspect)*zoom;C.position.set(camX+Math.sin(t/5000)*.8,d*.45,d);C.lookAt(camX,2.6,-1);
+beams.forEach((b,i)=>b.rotation.z=Math.sin(t/1400+i*1.7)*.45);bars.forEach((b,i)=>b.scale.y=.75+Math.sin(t/500+i*.6)*.25);
+pols.forEach((p,i)=>{if(t>p.until)p.mood="idle";const m=p.mood,s=Math.sin(t/(m=="cheer"?90:220));
+p.g.position.y=m=="cheer"?Math.abs(s)*.45:Math.sin(t/600+i*2)*.02;p.head.rotation.x=m=="sweat"?.4:0;p.head.rotation.y=m=="sweat"?s*.2:Math.sin(t/1700+i)*.12;
+p.mouth.scale.y=m=="talk"?.4+Math.abs(Math.sin(t/90))*.9:m=="cheer"?1.1:.35;
+p.arms.forEach((a,j)=>{const side=j?1:-1;a.rotation.z=side*(m=="cheer"?2.6+s*.3:m=="talk"?.7+Math.sin(t/170+j*2)*.5:.15);a.rotation.x=m=="talk"?-.6-s*.4:0})});
+voters.forEach((p,k)=>{const dx=p.to[0]-p.g.position.x,dz=p.to[1]-p.g.position.z,l=Math.hypot(dx,dz),step=Math.min(l,.06);if(l>.01){p.g.position.x+=dx/l*step;p.g.position.z+=dz/l*step;p.g.rotation.y=Math.atan2(dx,dz)}else p.g.rotation.y=Math.PI;p.g.position.y=l>.05?Math.abs(Math.sin(t/70+k))*.14:0});
+confetti.forEach((m,k)=>{if(m.visible){m.position.y-=.025+k%5*.006;m.position.x+=Math.sin(t/300+k)*.008;m.rotation.x+=.1;m.rotation.z+=.07;if(m.position.y<0)m.position.y=10}});
+fx?fx.render():R.render(S,C)})();
+move([0,0]);drawScreen();
+// networking
+let ws,st,shown,timer,actx;
+const esc=s=>String(s).replace(/[&<>"]/g,x=>"&#"+x.charCodeAt(0)+";"),send=o=>ws.send(JSON.stringify(o));
+function beep(f,d=.15){try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.value=.07;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+d)}catch{}}
+function home(msg=""){clearInterval(timer);clearTimeout(shown);shown=0;st=null;if(typeof drawScreen=="function"){drawScreen();move([0,0]);confetti.forEach(m=>m.visible=false)}$("#hud").textContent=msg;$("#c").innerHTML='<h2>Debate Duel</h2><input id="n" maxlength="16" placeholder="Your name"><br><button id="mk">Create room</button><br><input id="code" maxlength="4" placeholder="4-letter code"><button id="jn">Join room</button>';
+const go=t=>{const o={t,name:$("#n").value,code:$("#code").value};beep(500,.05);if(ws){ws.onclose=null;ws.close()}ws=new WebSocket(location.origin.replace(/^http/,"ws"));ws.onopen=()=>send(o);ws.onmessage=e=>on(JSON.parse(e.data));ws.onclose=()=>home("Connection lost.")};
+$("#mk").onclick=()=>go("create");$("#jn").onclick=()=>go("join")}
+function on(d){if(d.t=="error")return $("#hud").textContent=d.m;if(d.t=="gone"){ws.onclose=null;ws.close();return home("Your opponent left.")}
+const fresh=!st||st.phase!=d.phase||st.r!=d.r;st=d;move(d.votes);drawScreen(d);confetti.forEach(m=>m.visible=d.phase=="end");if(d.phase=="answer")pols.forEach(p=>p.until=0);
+$("#hud").textContent=d.phase=="lobby"?"":`${d.names[0]} ${d.votes[0]} | ${100-d.votes[0]-d.votes[1]} undecided | ${d.votes[1]} ${d.names[1]}`;
+const c=$("#c");if(d.phase=="lobby")return c.innerHTML=`<h2>Room ${d.code}</h2>Send this code to your friend.`;
+if(d.phase=="answer"){if(!fresh)return;clearInterval(timer);c.innerHTML=`<div>Round ${d.r+1} of 7${d.r==6?", counts double":""}. Needs ${d.bar}★ or rarer.</div><h2>${esc(d.q)}</h2><div id="left"></div><input id="a" maxlength="40" autocomplete="off" aria-label="Your answer"><button id="ok">Lock in</button>`;
+let left=d.left;$("#left").textContent=left+" s";const lock=()=>{if($("#a").disabled)return;send({t:"answer",a:$("#a").value});$("#a").disabled=$("#ok").disabled=true};
+$("#ok").onclick=lock;$("#a").onkeydown=e=>e.key=="Enter"&&lock();$("#a").focus();
+timer=setInterval(()=>{if(--left<=5&&left>0)beep(880,.08);if($("#left"))$("#left").textContent=Math.max(0,left)+" s";if(left<=0){lock();clearInterval(timer)}},1000);return}
+clearInterval(timer);if(d.phase=="judging")return c.innerHTML="<h2>The judge is thinking…</h2>";
+const host=d.you==0,next=l=>host?`<button id="nx">${l}</button>`:"<p>Waiting for the host…</p>";
+if(d.phase=="reveal"){const html=d.res.map((x,i)=>`<div class="a" style="border-left:8px solid #${COL[i].toString(16).padStart(6,"0")}">${esc(d.names[i])}: ${esc(x.a||"(blank)")}<br>${"★".repeat(x.n)} ${x.points} points. ${esc(x.why)}${x.open&&x.a&&d.you!=i?'<br><button class="ac">Accept it (2★)</button>':""}</div>`);
+if(fresh){c.innerHTML=`<h2>${esc(d.q)}</h2>`;clearTimeout(shown);const show=i=>{if(st.phase!="reveal")return;if(i>1){shown=0;return on(st)}c.insertAdjacentHTML("beforeend",html[i]);mood(i,"talk",1600);beep(d.res[i].points?660:180,.3);shown=setTimeout(show,1600,i+1)};shown=setTimeout(show,300,0);return}
+if(shown)return;c.innerHTML=`<h2>${esc(d.q)}</h2>${html.join("")}${next("Count the votes")}`;d.res.forEach((x,i)=>{if(fresh)mood(i,x.points?"cheer":"sweat",2000)})}
+if(d.phase=="voted"){const[a,b]=d.res.map(x=>x.points);if(a!=b){mood(a>b?0:1,"cheer",3000);mood(a>b?1:0,"sweat",3000);[520,660,780].forEach((f,i)=>setTimeout(beep,i*120,f))}c.innerHTML=`<h2>${esc(d.msg)}</h2>`+next(d.r<6?"Next round":"See the result")}
+if(d.phase=="end"){const x=d.votes[0]-d.votes[1];c.innerHTML=`<h2>${x?esc(d.names[x>0?0:1])+" wins the election!":"A dead heat!"}</h2>`+next("Rematch");if(x){mood(x>0?0:1,"cheer",1e7);mood(x>0?1:0,"sweat",1e7)}}
+if($("#nx"))$("#nx").onclick=e=>{e.target.disabled=true;send({t:"next"})};document.querySelectorAll(".ac").forEach(b=>b.onclick=()=>send({t:"accept"}))}
+home();
+</script></body></html>
